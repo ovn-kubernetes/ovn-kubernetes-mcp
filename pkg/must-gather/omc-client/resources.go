@@ -10,12 +10,26 @@ import (
 	"strings"
 
 	k8sTypes "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/kubernetes/types"
+	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/utils"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
+
+// Without API discovery, reject qualified Secret names conservatively.
+func denyOfflineSecretAccess(kind string) error {
+	resource, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(kind)), ".")
+	switch resource {
+	case "secret", "secrets", "secretlist":
+		return utils.ErrSecretAccess
+	}
+	return nil
+}
 
 // GetResource uses the omc command to get a resource. It will return an error if the
 // must gather path is not valid or the resource is not found.
 func (c *OmcClient) GetResource(ctx context.Context, mustGatherPath string, kind string, namespace, name string, outputParams k8sTypes.OutputParams) (string, error) {
+	if err := denyOfflineSecretAccess(kind); err != nil {
+		return "", err
+	}
 	// Validate the kind
 	if err := validateKubernetesName(kind, false); err != nil {
 		return "", fmt.Errorf("failed to validate kind: %w", err)
@@ -67,6 +81,9 @@ func (c *OmcClient) GetResource(ctx context.Context, mustGatherPath string, kind
 // ListResources uses the omc command to list resources. It will return an error if the
 // must gather path is not valid.
 func (c *OmcClient) ListResources(ctx context.Context, mustGatherPath string, kind string, namespace string, labelSelector string, outputParams k8sTypes.OutputParams) (string, error) {
+	if err := denyOfflineSecretAccess(kind); err != nil {
+		return "", err
+	}
 	// Validate the kind
 	if err := validateKubernetesName(kind, false); err != nil {
 		return "", fmt.Errorf("failed to validate kind: %w", err)

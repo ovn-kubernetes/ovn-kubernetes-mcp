@@ -4,6 +4,10 @@
 package client
 
 import (
+	"net/http"
+	"path"
+	"strings"
+
 	"k8s.io/client-go/discovery/cached/memory"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -22,8 +26,20 @@ type OVNKMCPServerClientSet struct {
 	podExecutor                 exec.RemoteExecutor
 }
 
-// NewOVNKMCPServerClientSet creates a new OVNKMCPServerClientSet.
+// NewOVNKMCPServerClientSet creates Kubernetes clients that reject core Secret API requests.
 func NewOVNKMCPServerClientSet(config *rest.Config) (*OVNKMCPServerClientSet, error) {
+	// Add the Secret guard without modifying the caller's configuration.
+	config = rest.CopyConfig(config)
+	serverURL, _, err := rest.DefaultServerUrlFor(config)
+	if err != nil {
+		return nil, err
+	}
+	// Match client-go's URL normalization so proxy paths cannot bypass the guard.
+	pathPrefix := strings.TrimSuffix(path.Join("/", serverURL.Path), "/")
+	config.Wrap(func(next http.RoundTripper) http.RoundTripper {
+		return &secretBlockingTransport{next: next, pathPrefix: pathPrefix}
+	})
+
 	clientSet := kubernetes.NewForConfigOrDie(config)
 	dynamicClient := dynamic.NewForConfigOrDie(config)
 	memoryClient := memory.NewMemCacheClient(clientSet.Discovery())

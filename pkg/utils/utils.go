@@ -4,6 +4,7 @@
 package utils
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,10 @@ import (
 )
 
 var (
+	// ErrSecretAccess reports that the MCP server refuses access to Secret objects,
+	// including their metadata.
+	ErrSecretAccess = errors.New("access to Kubernetes Secret resources is not allowed")
+
 	// shellMetaCharacters is the pattern for shell metacharacters.
 	shellMetaCharacters = regexp.MustCompile(`[;&|$` + "`" + `<>\\()]`)
 

@@ -90,6 +90,7 @@ Examples:
 
 Retrieves a single resource from the cluster using its group, version, kind, and name.
 Supports different output formats for viewing the resource data.
+Access to core Kubernetes Secret objects, including metadata, is not allowed.
 
 Parameters:
 - group (optional): API group of the resource (e.g., "apps", "networking.k8s.io"). Empty for core resources
@@ -118,6 +119,7 @@ Examples:
 
 Lists resources in a namespace or across all namespaces. Supports filtering by
 label selector and different output formats.
+Access to core Kubernetes Secret objects, including metadata, is not allowed.
 
 Parameters:
 - group (optional): API group of the resource (e.g., "apps", "networking.k8s.io"). Empty for core resources

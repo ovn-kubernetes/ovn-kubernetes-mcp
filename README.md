@@ -254,6 +254,23 @@ From that client pod, call the Service at `http://ovnk-mcp-server.ovn-kubernetes
 
 ---
 
+## Secret resource access
+
+The MCP server rejects access to core Kubernetes Secret objects, including their
+metadata. `resource-get` and `resource-list` return an error for Secrets in every
+output format, including table, wide, JSON, YAML, and JSONPath. The restriction
+applies in every namespace, with both local kubeconfig and in-cluster credentials,
+even when those credentials have permission to read Secrets.
+
+Live Kubernetes clients share a transport guard that rejects Secret API requests
+before sending them to Kubernetes. The must-gather resource tools also reject
+Secret requests before invoking `omc`. Other resource types, including ConfigMaps,
+remain available subject to Kubernetes RBAC in live-cluster mode.
+
+This restriction does not redact sensitive values stored in other resources,
+logs, or command output. Kubernetes RBAC and controls on who can reach the MCP
+server remain necessary. The deployment's RBAC and NetworkPolicy are unchanged.
+
 ## Selectively exposing tools
 
 By default the server registers every tool listed in [Tools available in MCP Server](#tools-available-in-mcp-server). Two CLI flags let you hide specific categories or individual tools so clients never see them in `tools/list` and any direct `tools/call` against them is rejected:

@@ -40,6 +40,7 @@ func (s *MustGatherMCPServer) AddTools(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "must-gather-get-resource",
 		Description: `Get a specific Kubernetes resource from a must-gather archive.
+Access to Secret objects, including metadata, is not allowed.
 
 Parameters:
 - must_gather_path (required): Absolute path to extracted must-gather directory
@@ -61,6 +62,7 @@ Examples:
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "must-gather-list-resources",
 		Description: `List Kubernetes resources of a specific kind from a must-gather archive.
+Access to Secret objects, including metadata, is not allowed.
 
 Parameters:
 - must_gather_path (required): Absolute path to extracted must-gather directory

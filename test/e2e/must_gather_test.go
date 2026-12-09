@@ -54,6 +54,21 @@ var _ = Describe("[offline] Must-Gather Tools", func() {
 		return info
 	}
 
+	It("denies Secret resource access", func() {
+		const denial = "access to Kubernetes Secret resources is not allowed"
+		utils.ExpectToolError(mcpInspector, getResourceToolName, map[string]any{
+			"must_gather_path": testdataMustGatherPath,
+			"kind":             "Secret",
+			"name":             "dummy-secret",
+			"namespace":        "default",
+		}, denial)
+		utils.ExpectToolError(mcpInspector, listResourcesToolName, map[string]any{
+			"must_gather_path": testdataMustGatherPath,
+			"kind":             "secrets.v1",
+			"output_type":      "json",
+		}, denial)
+	})
+
 	DescribeTable("Get Resource",
 		func(mustGatherPath string, kind string, namespace string, name string, outputType string, expectedSubstrings []string, shouldFail bool) {
 			By("Calling must-gather-get-resource")

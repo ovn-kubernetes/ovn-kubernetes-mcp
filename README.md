@@ -45,6 +45,7 @@ The server currently supports 2 transport modes: `stdio` and `http`.
 | `--host` | `localhost`                     | Address the HTTP server binds to (`http` only). Use `0.0.0.0` in a container so clients can reach the listener. |
 | `--port` | `8080`                          | Port for HTTP transport. |
 | `--kubeconfig` | (none)                          | Path to kubeconfig file. Omit when using in-cluster **ServiceAccount** credentials (for example the pod deployment); otherwise set for `live-cluster` and `dual`. |
+| `--allow-secrets` | `false`                         | Allow resource tools to read and list Kubernetes Secrets for all callers. See [Secret resource access](#secret-resource-access). |
 | `--pwru-image` | `docker.io/cilium/pwru:v1.0.10` | Container image for the **pwru** network tool (kernel packet tracing). |
 | `--tcpdump-image` | `nicolaka/netshoot:v0.15`       | Container image for the **tcpdump** network tool (packet capture). |
 | `--kernel-image` | `nicolaka/netshoot:v0.15`       | Container image for kernel tools (conntrack, ip, iptables, nft). |
@@ -253,6 +254,24 @@ spec:
 From that client pod, call the Service at `http://ovnk-mcp-server.ovn-kubernetes-mcp.svc:8080` (or the fully qualified `*.svc.cluster.local` name). If the client runs in **another** namespace, use a `from` entry with both `namespaceSelector` and `podSelector` as described under [Targeting multiple namespaces by label](https://kubernetes.io/docs/concepts/services-networking/network-policies/#targeting-multiple-namespaces-by-label). Prefer explicit labels over wide selectors, and keep trusting this path only for workloads you control—there is still no MCP-level authentication on the wire.
 
 ---
+
+## Secret resource access
+
+By default, the resource tools cannot read or list Kubernetes Secrets, including
+their metadata, from live clusters or must-gather archives. This applies to every
+namespace and output format, even when the server's Kubernetes credentials
+allow Secret access.
+
+Secret requests return: `access to Kubernetes Secret resources is not allowed`.
+Other resources, such as Pods and ConfigMaps, remain available.
+
+Start the server with `--allow-secrets` to allow Secret reads through these tools.
+This applies to all callers in both live and offline modes. Live reads still
+require the server's Kubernetes credentials to have permission to read Secrets;
+offline reads depend on the contents of the must-gather archive.
+
+Sensitive values in other resources, logs, or command output are not redacted.
+Continue to limit the server's Kubernetes permissions and who can access it.
 
 ## Selectively exposing tools
 

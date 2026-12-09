@@ -21,6 +21,7 @@ import (
 	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	kernelmcp "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/kernel/mcp"
 	kubernetesmcp "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/kubernetes/mcp"
+	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/middleware/secretfilter"
 	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/middleware/timeout"
 	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/middleware/toolfilter"
 	mustgathermcp "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/must-gather/mcp"
@@ -43,6 +44,7 @@ type MCPServerConfig struct {
 	Kubernetes    kubernetesmcp.Config
 	ToolTimeout   time.Duration
 	DisabledTools map[string]bool
+	AllowSecrets  bool
 }
 
 // setupLiveCluster sets up the live cluster mode.
@@ -106,17 +108,7 @@ func main() {
 		&mcp.ServerOptions{HasTools: true},
 	)
 
-	// Apply timeout middleware to all tool calls if configured.
-	if serverCfg.ToolTimeout > 0 {
-		ovnkMcpServer.AddReceivingMiddleware(timeout.ToolTimeout(serverCfg.ToolTimeout))
-	}
-
-	// Hide tools/categories that the operator opted out of. Filtering happens
-	// at the protocol layer so every category's registration code stays
-	// unchanged; a nil/empty set makes the middleware a no-op.
-	if len(serverCfg.DisabledTools) > 0 {
-		ovnkMcpServer.AddReceivingMiddleware(toolfilter.ToolFilter(serverCfg.DisabledTools))
-	}
+	addMiddleware(serverCfg, ovnkMcpServer)
 
 	// Setup the MCP server based on the mode.
 	switch serverCfg.Mode {
@@ -184,6 +176,25 @@ func main() {
 	}
 }
 
+func addMiddleware(cfg *MCPServerConfig, server *mcp.Server) {
+	// Later middleware wraps this check, preserving disabled-tool precedence.
+	if !cfg.AllowSecrets {
+		server.AddReceivingMiddleware(secretfilter.BlockSecrets())
+	}
+
+	// Apply timeout middleware to all tool calls if configured.
+	if cfg.ToolTimeout > 0 {
+		server.AddReceivingMiddleware(timeout.ToolTimeout(cfg.ToolTimeout))
+	}
+
+	// Hide tools/categories that the operator opted out of. Filtering happens
+	// at the protocol layer so every category's registration code stays
+	// unchanged; a nil/empty set makes the middleware a no-op.
+	if len(cfg.DisabledTools) > 0 {
+		server.AddReceivingMiddleware(toolfilter.ToolFilter(cfg.DisabledTools))
+	}
+}
+
 func parseFlags() *MCPServerConfig {
 	cfg := &MCPServerConfig{}
 	var (
@@ -199,6 +210,7 @@ func parseFlags() *MCPServerConfig {
 	flag.StringVar(&cfg.Host, "host", "localhost", "Host to bind to (use 0.0.0.0 for container/cluster)")
 	flag.StringVar(&cfg.Port, "port", "8080", "Port to use")
 	flag.StringVar(&cfg.Kubernetes.Kubeconfig, "kubeconfig", "", "Path to the kubeconfig file")
+	flag.BoolVar(&cfg.AllowSecrets, "allow-secrets", false, "Allow resource tools to read and list Kubernetes Secrets")
 	flag.StringVar(&cfg.NetworkTools.PwruImage, "pwru-image", "docker.io/cilium/pwru:v1.0.10", "Container image for pwru operations")
 	flag.StringVar(&cfg.NetworkTools.TcpdumpImage, "tcpdump-image", defaultNetshootImage, "Container image for tcpdump operations")
 	flag.StringVar(&cfg.Kernel.Image, "kernel-image", defaultNetshootImage, "Container image for kernel operations")

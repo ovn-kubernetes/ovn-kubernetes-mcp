@@ -16,6 +16,10 @@ import (
 
 // GetPodLogs gets the logs of a pod by name and namespace.
 func (c *OVNKMCPServerClientSet) GetPodLogs(ctx context.Context, namespace string, name string, container string, previous bool) ([]string, error) {
+	if namespace == "" {
+		namespace = metav1.NamespaceDefault
+	}
+
 	req := c.clientSet.CoreV1().Pods(namespace).GetLogs(name,
 		&corev1.PodLogOptions{
 			Container:  container,

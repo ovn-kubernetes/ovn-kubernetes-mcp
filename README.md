@@ -254,6 +254,19 @@ From that client pod, call the Service at `http://ovnk-mcp-server.ovn-kubernetes
 
 ---
 
+## Secret resource access
+
+The resource tools cannot read or list Kubernetes Secrets, including their
+metadata, from live clusters or must-gather archives. This applies to every
+namespace and output format, even when the server's Kubernetes credentials
+allow Secret access.
+
+Secret requests return: `access to Kubernetes Secret resources is not allowed`.
+Other resources, such as Pods and ConfigMaps, remain available.
+
+Sensitive values in other resources, logs, or command output are not redacted.
+Continue to limit the server's Kubernetes permissions and who can access it.
+
 ## Selectively exposing tools
 
 By default the server registers every tool listed in [Tools available in MCP Server](#tools-available-in-mcp-server). Two CLI flags let you hide specific categories or individual tools so clients never see them in `tools/list` and any direct `tools/call` against them is rejected:

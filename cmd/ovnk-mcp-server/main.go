@@ -21,6 +21,7 @@ import (
 	mcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	kernelmcp "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/kernel/mcp"
 	kubernetesmcp "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/kubernetes/mcp"
+	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/middleware/secretfilter"
 	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/middleware/timeout"
 	"github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/middleware/toolfilter"
 	mustgathermcp "github.com/ovn-kubernetes/ovn-kubernetes-mcp/pkg/must-gather/mcp"
@@ -105,6 +106,9 @@ func main() {
 		&mcp.Implementation{Name: "ovn-kubernetes"},
 		&mcp.ServerOptions{HasTools: true},
 	)
+
+	// Later middleware wraps this check, preserving disabled-tool precedence.
+	ovnkMcpServer.AddReceivingMiddleware(secretfilter.BlockSecrets())
 
 	// Apply timeout middleware to all tool calls if configured.
 	if serverCfg.ToolTimeout > 0 {

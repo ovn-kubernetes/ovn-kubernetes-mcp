@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/rest/fake"
 	"k8s.io/client-go/tools/remotecommand"
@@ -32,6 +34,49 @@ func TestGetPodLogs(t *testing.T) {
 	}
 	if logs[0] != "fake logs" {
 		t.Fatalf("Failed to get pod logs: %v", logs)
+	}
+}
+
+func TestGetPodLogsNamespace(t *testing.T) {
+	for _, namespace := range []string{"", "default", "custom"} {
+		t.Run("namespace="+namespace, func(t *testing.T) {
+			wantNamespace := namespace
+			if wantNamespace == "" {
+				wantNamespace = "default"
+			}
+			called := false
+			httpClient := fake.CreateHTTPClient(func(req *http.Request) (*http.Response, error) {
+				called = true
+				wantPath := "/api/v1/namespaces/" + wantNamespace + "/pods/test/log"
+				if req.URL.Path != wantPath {
+					t.Errorf("request path = %q, want %q", req.URL.Path, wantPath)
+				}
+				query := req.URL.Query()
+				if query.Get("container") != "alpha" || query.Get("previous") != "true" || query.Get("timestamps") != "true" {
+					t.Errorf("unexpected log options: %v", query)
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     make(http.Header),
+					Body:       io.NopCloser(strings.NewReader("first line\nsecond line")),
+				}, nil
+			})
+			clientSet, err := kubernetes.NewForConfigAndClient(&rest.Config{Host: "https://kubernetes.example"}, httpClient)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := &OVNKMCPServerClientSet{clientSet: clientSet}
+			logs, err := c.GetPodLogs(t.Context(), namespace, "test", "alpha", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !called {
+				t.Fatal("log request was not sent")
+			}
+			if len(logs) != 2 || logs[0] != "first line" || logs[1] != "second line" {
+				t.Fatalf("unexpected logs: %v", logs)
+			}
+		})
 	}
 }
 

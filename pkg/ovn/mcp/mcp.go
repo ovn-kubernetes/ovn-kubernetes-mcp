@@ -368,6 +368,8 @@ func (s *MCPServer) Trace(ctx context.Context, req *mcp.CallToolRequest,
 		cmdArgs = append(cmdArgs, "--minimal")
 	case ovntypes.TraceModeDetailed, "":
 		cmdArgs = append(cmdArgs, "--detailed")
+	default:
+		return nil, result, fmt.Errorf("invalid trace mode %q: must be detailed, summary, or minimal", in.Mode)
 	}
 
 	cmdArgs = append(cmdArgs, "--", in.Datapath, in.Microflow)

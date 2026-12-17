@@ -77,6 +77,21 @@ func TestTraceCommand(t *testing.T) {
 	}
 }
 
+func TestTraceRejectsUnsupportedMode(t *testing.T) {
+	s := &MCPServer{runPodExecCommand: func(_ context.Context, _, _, _ string, _ []string) (string, string, error) {
+		t.Fatal("unsupported mode reached pod execution")
+		return "", "", nil
+	}}
+	_, _, err := s.Trace(t.Context(), nil, ovntypes.OVNTraceParams{
+		Datapath:  "ovn-worker",
+		Microflow: `ip4.src==192.0.2.1`,
+		Mode:      "unsupported",
+	})
+	if err == nil || !strings.Contains(err.Error(), `invalid trace mode "unsupported": must be detailed, summary, or minimal`) {
+		t.Errorf("error = %v, want unsupported mode and allowed values", err)
+	}
+}
+
 func TestTraceRejectsOptionOperands(t *testing.T) {
 	tests := []struct {
 		name      string

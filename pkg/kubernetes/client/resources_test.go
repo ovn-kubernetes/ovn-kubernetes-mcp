@@ -10,10 +10,13 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	fakediscovery "k8s.io/client-go/discovery/fake"
+	fakedynamic "k8s.io/client-go/dynamic/fake"
 )
 
 func convertToUnstructured(object runtime.Object, gvk schema.GroupVersionKind) (*unstructured.Unstructured, error) {
@@ -84,6 +87,53 @@ func TestGetResource(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSecretResourceResolution(t *testing.T) {
+	client := NewFakeClient()
+	discovery := client.clientSet.Discovery().(*fakediscovery.FakeDiscovery)
+	discovery.Resources = append(discovery.Resources, &metav1.APIResourceList{
+		GroupVersion: "example.com/v1",
+		APIResources: []metav1.APIResource{{Name: "secrets", Kind: "Secret", Namespaced: true}},
+	})
+	custom := &unstructured.Unstructured{}
+	custom.SetAPIVersion("example.com/v1")
+	custom.SetKind("Secret")
+	custom.SetNamespace("default")
+	custom.SetName("example")
+	dynamic := fakedynamic.NewSimpleDynamicClient(runtime.NewScheme(), custom)
+	client.dynamicClient = dynamic
+
+	for _, tt := range []struct{ group, kind string }{
+		{"other.example.com", "Secret"},
+		{"core", "Secret"},
+		{"v1", "Secret"},
+		{"", "secrets.v1"},
+		{"", "Secret.v1"},
+		{"", "secrets.v1.core"},
+		{"", "secrets.example.com"},
+		{"example.com", "secrets.v1"},
+	} {
+		t.Run(tt.group+"/"+tt.kind, func(t *testing.T) {
+			dynamic.ClearActions()
+			_, getErr := client.GetResource(t.Context(), tt.group, "v1", tt.kind, "example", "default")
+			_, listErr := client.ListResources(t.Context(), tt.group, "v1", tt.kind, "default", "")
+			if !meta.IsNoMatchError(getErr) || !meta.IsNoMatchError(listErr) || len(dynamic.Actions()) != 0 {
+				t.Fatalf("expected no mapping or resource reads: get=%v, list=%v, actions=%v", getErr, listErr, dynamic.Actions())
+			}
+		})
+	}
+
+	t.Run("custom Secret", func(t *testing.T) {
+		got, err := client.GetResource(t.Context(), "example.com", "v1", "Secret", "example", "default")
+		if err != nil || got.GetAPIVersion() != custom.GetAPIVersion() {
+			t.Fatalf("expected custom Secret, got %v, error=%v", got, err)
+		}
+		list, err := client.ListResources(t.Context(), "example.com", "v1", "Secret", "default", "")
+		if err != nil || len(list.Items) != 1 || list.Items[0].GetAPIVersion() != custom.GetAPIVersion() {
+			t.Fatalf("expected custom Secret list, got %v, error=%v", list, err)
+		}
+	})
 }
 
 func TestListResources(t *testing.T) {
